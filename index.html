@@ -57,7 +57,7 @@ const fmt=d=>d?new Date(d+'T00:00').toLocaleDateString('id-ID',{day:'numeric',mo
 const days=d=>Math.round((new Date(d+'T00:00')-new Date(today()+'T00:00'))/864e5);
 const inp=(n,l,v='',a='')=>`<label>${l}<input name="${n}" value="${esc(v)}" ${a}></label>`;
 const area=(v='')=>`<label>Arahan dan revisi<textarea name="t" rows="3" required>${esc(v)}</textarea></label>`;
-const item=(k,x,i,main,check=true)=>`<div class="row ${x.d?'done':''}">${check?`<input type="checkbox" aria-label="Selesai" data-c="${k}.${i}" ${x.d?'checked':''}>`:''}<div>${main}</div>${k!='files'?`<button data-e="${i}">Edit</button>`:''}<button data-x="${k}.${i}">Hapus</button></div>`;
+const item=(k,x,i,main,check=true)=>`<div class="row ${x.d?'done':''}">${check?`<input type="checkbox" aria-label="Selesai" data-c="${k}.${i}" ${x.d?'checked':''}>`:''}<div>${main}</div>${k!='files'?`<button data-e="${i}">Edit</button>`:''}${k=='files'?`<button data-dl="${i}">Unduh</button>`:''}<button data-x="${k}.${i}">Hapus</button></div>`;
 const taskMain=x=>{let h=esc(x.t);if(x.date){const e=new Date(x.date+'T00:00Z');e.setUTCDate(e.getUTCDate()+1);h+=`<small>${fmt(x.date)}${!x.d&&x.date<today()?', terlambat':''} <a target="_blank" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(x.t)}&dates=${x.date.replaceAll('-','')}/${e.toISOString().slice(0,10).replaceAll('-','')}">Ingatkan di Calendar</a></small>`}return h};
 const guideMain=g=>`<small>${fmt(g.date)} ${esc(g.who)}</small>${esc(g.t)}`;
 const sorted=()=>D.tasks.map((x,i)=>[x,i]).sort((a,b)=>!!a[0].d-!!b[0].d||(a[0].date||'9').localeCompare(b[0].date||'9'));
@@ -75,7 +75,13 @@ const evRow=([d,t,k],i)=>`<div class="row"><span class="date c${i%4}">${+d.slice
 const meter=()=>{const p=pct(),n=D.stages.find(x=>!x.d);return `<div class="big">${p}%</div><div class="meter"><b style="width:${p}%"></b></div><p>${n?'Berikutnya: '+esc(n.t):'Semua tahap selesai.'}</p>`};
 let cur=null;
 const cats=()=>D.cats||=['Kuliah','Tugas akhir','Bimbingan','Administrasi'];
-async function dirId(n){const m='application/vnd.google-apps.folder';return await find("name='"+n.replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"' and mimeType='"+m+"' and '"+folder+"' in parents")||(await json('drive/v3/files','POST',{name:n,mimeType:m,parents:[folder]})).id}
+const dc={},dirId=n=>dc[n]||=makeDir(n).catch(e=>{delete dc[n];throw e});
+async function arrange(){let changed=false,fail=0;try{for(const c of cats())await dirId(c);
+for(const f of [...D.files]){if(f.dir||!f.k)continue;try{const to=await dirId(f.k),m=await(await api('drive/v3/files/'+f.id+'?fields=parents')).json(),from=m.parents||[];
+if(!from.includes(to))await json('drive/v3/files/'+f.id+'?addParents='+to+'&removeParents='+from.join(','),'PATCH',{});const x=D&&D.files.find(y=>y.id==f.id);if(x){x.dir=1;changed=true}}catch{fail++}}
+if(changed)save();if(fail)toast(fail+' berkas belum bisa dipindahkan')}catch(e){msg='Folder Drive belum rapi: '+e.message;render()}}
+async function download(f,b){b.disabled=true;toast('Mengunduh...');try{const u=URL.createObjectURL(await(await api('drive/v3/files/'+f.id+'?alt=media')).blob()),a=document.createElement('a');a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}catch(e){msg='Gagal mengunduh: '+e.message;render()}b.disabled=false}
+async function makeDir(n){const m='application/vnd.google-apps.folder';return await find("name='"+n.replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"' and mimeType='"+m+"' and '"+folder+"' in parents")||(await json('drive/v3/files','POST',{name:n,mimeType:m,parents:[folder]})).id}
 function page(){const P=D.profile;
 if(tab=='Beranda'){const up=events().filter(e=>e[0]>=today()).slice(0,3),late=D.tasks.filter(x=>!x.d&&x.date&&x.date<today()).length,n=P.sidang?days(P.sidang):null;
 const tiles=[['Progres TA',D.ta,pct()+'% selesai'],['Tugas','Tugas',D.tasks.filter(x=>!x.d).length+' menunggu'+(late?', '+late+' terlambat':'')],['Bimbingan','Bimbingan',D.guide.filter(x=>!x.d).length+' revisi'],['Berkas','Berkas',D.files.length+' tersimpan']];
@@ -105,8 +111,9 @@ async function start(){const p=new URLSearchParams(location.hash.slice(1)),state
 const back=p.get('access_token')||p.get('error');if(back){history.replaceState(null,'',location.pathname);delete sessionStorage.raState}else if(!(ses&&ses.exp>Date.now()))return;
 busy=true;render();try{if(back){if(p.get('error'))throw Error('Login gagal: '+p.get('error'));if(!state||p.get('state')!==state)throw Error('Login tidak valid, coba lagi.');ses={token:p.get('access_token'),exp:Date.now()+1e3*(p.get('expires_in')||3600)}}
 token=ses.token;const me=await(await api('oauth2/v3/userinfo')).json();sessionStorage.raSes=JSON.stringify(ses);
-const old=sessionStorage.raUnsaved&&JSON.parse(sessionStorage.raUnsaved);await load();if(old&&old.owner==me.email){D=old;save()}delete sessionStorage.raUnsaved;D.owner=me.email;msg=''}catch(e){D=null;msg=e.message}busy=false;render()}
+const old=sessionStorage.raUnsaved&&JSON.parse(sessionStorage.raUnsaved);await load();if(old&&old.owner==me.email){D=old;save()}delete sessionStorage.raUnsaved;D.owner=me.email;msg=''}catch(e){D=null;msg=e.message}busy=false;render();if(D)arrange()}
 document.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.dl)return download(D.files[d.dl],b);
 if(d.dir){cur=d.dir<0?null:cats()[d.dir];q='';anim=true;render();scrollTo(0,0)}
 if('rmdir'in d){D.cats=cats().filter(c=>c!=cur);cur=null;save();render()}
 
@@ -123,7 +130,7 @@ if('cancel'in d){st=null;render()}
 if('ok'in d){if(!st.length||sum(st)!=100)return toast('Total persen harus 100, sekarang '+sum(st));D.stages=st;D.ta=kind;st=null;notes.clear();save();render()}
 
 if('login'in d)return login();
-if('out'in d){await chain;if(msg&&!confirm('Ada perubahan belum tersimpan. Tetap keluar?'))return;sessionStorage.removeItem('raSes');delete sessionStorage.raUnsaved;token=D=null;msg='';tab='Beranda';render()}
+if('out'in d){await chain;if(msg&&!confirm('Ada perubahan belum tersimpan. Tetap keluar?'))return;sessionStorage.removeItem('raSes');delete sessionStorage.raUnsaved;token=D=null;cur=null;for(const k in dc)delete dc[k];msg='';tab='Beranda';render()}
 if(d.t){tab=d.t;open=false;edit=null;q='';anim=true;render();scrollTo(0,0)}
 if('add'in d){open=!open;edit=null;render()}
 if(d.e){edit=+d.e;open=true;render();scrollTo({top:0,behavior:'smooth'})}
@@ -134,7 +141,7 @@ if(!f.id)return;const v=Object.fromEntries(new FormData(f));if(f.id=='profile')D
 document.oninput=e=>{const{sn,sw}=e.target.dataset;if(sn)st[sn].t=e.target.value;if(sw){st[sw].w=+e.target.value;$('#tot').textContent='Total: '+sum(st)+'%'}if(e.target.id=='q'){q=e.target.value;$('#list').innerHTML=list()}};
 document.addEventListener('toggle',e=>{const i=e.target.dataset.i;if(i!=null)notes[e.target.open?'add':'delete'](+i)},true);
 function party(el){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const r=el.getBoundingClientRect();for(let i=0;i<24;i++){const e=document.createElement('i');e.className='bit c'+i%4;e.style.left=r.x+'px';e.style.top=r.y+'px';document.body.append(e);e.animate([{},{transform:`translate(${Math.random()*200-60}px,${Math.random()*200-120}px) rotate(400deg)`,opacity:0}],{duration:800,easing:'ease-out'}).onfinish=()=>e.remove()}}
-document.onchange=async e=>{const t=e.target,d=t.dataset;if(d.c){if(t.checked)party(t);const[k,i]=d.c.split('.');D[k][i].d=t.checked;save();render()}else if(d.n){D.stages[d.n].n=t.value;save()}else if(d.j){D.journal[d.j]=t.value;save()}else if(t.id=='up'&&t.files[0]){const f=t.files[0],k=cur;toast('Mengunggah...');t.disabled=true;try{const s=await api('upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,parents:[await dirId(k)]})});const r=await(await api(s.headers.get('Location'),{method:'PUT',body:f})).json();D.files.unshift({id:r.id,link:r.webViewLink,name:f.name,k});msg='';save()}catch(er){msg='Gagal mengunggah: '+er.message}render()}};
+document.onchange=async e=>{const t=e.target,d=t.dataset;if(d.c){if(t.checked)party(t);const[k,i]=d.c.split('.');D[k][i].d=t.checked;save();render()}else if(d.n){D.stages[d.n].n=t.value;save()}else if(d.j){D.journal[d.j]=t.value;save()}else if(t.id=='up'&&t.files[0]){const f=t.files[0],k=cur;toast('Mengunggah...');t.disabled=true;try{const s=await api('upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,parents:[await dirId(k)]})});const r=await(await api(s.headers.get('Location'),{method:'PUT',body:f})).json();D.files.unshift({id:r.id,link:r.webViewLink,name:f.name,k,dir:1});msg='';save()}catch(er){msg='Gagal mengunggah: '+er.message}render()}};
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&token&&D&&!pending&&!msg&&!open&&!st&&tab!='Profil'&&!document.activeElement.matches('input,textarea'))try{const o=D.owner;D=await read();D.owner=o;render()}catch(e){msg=e.message;render()}});
 if(!CLIENT_ID){try{D=JSON.parse(localStorage.ra)}catch{D=blank()}}render();if(CLIENT_ID)start();
 
