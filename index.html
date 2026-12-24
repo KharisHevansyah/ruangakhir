@@ -171,7 +171,7 @@ if('add'in d){open=!open;edit=null;render()}
 if(d.e){edit=+d.e;open=true;render();scrollTo({top:0,behavior:'smooth'})}
 if(d.x)remove(...d.x.split('.'))};
 document.onsubmit=e=>{e.preventDefault();const f=e.target;
-if(f.className=='rf'){D.req[f.dataset.g].push({t:f.elements.t.value.trim()||'Syarat',d:false});save();return render()}
+if(f.classList.contains('rf')){D.req[f.dataset.g].push({t:f.elements.t.value.trim()||'Syarat',d:false});save();return render()}
 if(f.className=='ob'){const v=Object.fromEntries(new FormData(f));D.profile.nama=v.nama;D.profile.sidang=v.sidang;if(!D.stages.some(x=>x.d||x.n)){D.ta=v.ta;D.stages=mk(v.ta)}D.ob=1;closeSheet();save();return render()}
 if(f.className=='md'){D.mood[today()].c=f.elements.c.value;save();return}
 if(f.className=='qa'){const{t,k}=Object.fromEntries(new FormData(f)),date=sel||today();D[k].unshift(k=='tasks'?{t,date}:{t,date,who:D.profile.pa||''});cm=new Date(date+'T00:00');save();return render()}
