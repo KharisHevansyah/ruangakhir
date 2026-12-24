@@ -32,7 +32,7 @@ form{display:grid;gap:12px}label{display:grid;gap:4px;font-size:.9rem;font-weigh
 .skel{height:110px;animation:pulse 1s infinite alternate}@keyframes pulse{to{opacity:.4}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .scene{display:block;width:100%;height:220px;cursor:pointer;touch-action:pan-y}.hero{text-align:center}
-.tile{will-change:transform}
+.tile{will-change:transform;overflow-wrap:anywhere}#list:empty{display:none}
 </style></head><body><main id="app"></main><div id="toast" role="status"></div><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="/config.js"></script><script>
 const S=['Judul disetujui','Proposal','Pengumpulan bahan hukum / data','Analisis dan pembahasan','Draf artikel jurnal','Revisi bersama pembimbing','Submit ke jurnal','Review dan revisi jurnal','LoA / terbit','Sidang','Revisi akhir dan unggah repositori'];
 const blank=()=>({tasks:[],files:[],guide:[],stages:S.map((_,i)=>({d:false,n:''})),journal:{name:'',link:''}});
@@ -61,8 +61,8 @@ const item=(k,x,i,main,check=true)=>`<div class="row ${x.d?'done':''}">${check?`
 const taskMain=x=>{let h=esc(x.t);if(x.date){const e=new Date(x.date+'T00:00Z');e.setUTCDate(e.getUTCDate()+1);h+=`<small>${fmt(x.date)}${!x.d&&x.date<today()?', terlambat':''} <a target="_blank" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(x.t)}&dates=${x.date.replaceAll('-','')}/${e.toISOString().slice(0,10).replaceAll('-','')}">Ingatkan di Calendar</a></small>`}return h};
 const guideMain=g=>`<small>${fmt(g.date)} ${esc(g.who)}</small>${esc(g.t)}`;
 const sorted=()=>D.tasks.map((x,i)=>[x,i]).sort((a,b)=>!!a[0].d-!!b[0].d||(a[0].date||'9').localeCompare(b[0].date||'9'));
-function list(){const has=x=>JSON.stringify(x).toLowerCase().includes(q.toLowerCase());
-const h=tab=='Tugas'?sorted().filter(([x])=>has(x)).map(([x,i])=>item('tasks',x,i,taskMain(x))):tab=='Berkas'?D.files.map((f,i)=>has(f)?item('files',f,i,`<a target="_blank" href="${esc(f.link)}">${esc(f.name)}</a><small>${esc(f.k)}</small>`,false):''):D.guide.map((g,i)=>item('guide',g,i,guideMain(g)));
+function list(){if(tab=='Berkas'&&!cur&&!q)return '';const has=x=>JSON.stringify(x).toLowerCase().includes(q.toLowerCase());
+const h=tab=='Tugas'?sorted().filter(([x])=>has(x)).map(([x,i])=>item('tasks',x,i,taskMain(x))):tab=='Berkas'?D.files.map((f,i)=>has(f)&&(!cur||f.k==cur)?item('files',f,i,`<a target="_blank" href="${esc(f.link)}">${esc(f.name)}</a><small>${esc(f.k)}</small>`,false):''):D.guide.map((g,i)=>item('guide',g,i,guideMain(g)));
 return h.join('')||`<p>${q?'Tidak ada yang cocok.':'Belum ada data.'}</p>`}
 const ring=p=>`<div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" style="stroke:var(--line)"/><circle cx="50" cy="50" r="42" style="stroke-dashoffset:${264-2.64*p}"/></svg><div><div class="serif big">${p}%</div><small>tahap tugas akhir selesai</small></div></div>`;
 const PRE={Skripsi:[['Pengajuan judul',5],['Proposal',10],['Seminar proposal',10],['Penelitian dan data',20],['Analisis dan pembahasan',25],['Bimbingan akhir',10],['Sidang skripsi',15],['Revisi dan unggah',5]],Jurnal:S.map((t,i)=>[t,i<10?9:10]),Kustom:[['Tahap pertama',100]]};
@@ -73,6 +73,9 @@ const sum=a=>a.reduce((n,x)=>n+(+x.w||0),0),pct=()=>Math.round(sum(D.stages.filt
 const events=()=>[...D.tasks.filter(x=>x.date&&!x.d).map(x=>[x.date,x.t,'Tenggat tugas']),...D.guide.map(g=>[g.date,g.t,'Bimbingan']),...(D.profile.sidang?[[D.profile.sidang,'Sidang','Target']]:[])].sort((a,b)=>a[0].localeCompare(b[0]));
 const evRow=([d,t,k],i)=>`<div class="row"><span class="date c${i%4}">${+d.slice(8)}<br>${new Date(d+'T00:00').toLocaleDateString('id-ID',{month:'short'})}</span><div><b>${esc(t)}</b><small>${k}</small></div></div>`;
 const meter=()=>{const p=pct(),n=D.stages.find(x=>!x.d);return `<div class="big">${p}%</div><div class="meter"><b style="width:${p}%"></b></div><p>${n?'Berikutnya: '+esc(n.t):'Semua tahap selesai.'}</p>`};
+let cur=null;
+const cats=()=>D.cats||=['Kuliah','Tugas akhir','Bimbingan','Administrasi'];
+async function dirId(n){const m='application/vnd.google-apps.folder';return await find("name='"+n.replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"' and mimeType='"+m+"' and '"+folder+"' in parents")||(await json('drive/v3/files','POST',{name:n,mimeType:m,parents:[folder]})).id}
 function page(){const P=D.profile;
 if(tab=='Beranda'){const up=events().filter(e=>e[0]>=today()).slice(0,3),late=D.tasks.filter(x=>!x.d&&x.date&&x.date<today()).length,n=P.sidang?days(P.sidang):null;
 const tiles=[['Progres TA',D.ta,pct()+'% selesai'],['Tugas','Tugas',D.tasks.filter(x=>!x.d).length+' menunggu'+(late?', '+late+' terlambat':'')],['Bimbingan','Bimbingan',D.guide.filter(x=>!x.d).length+' revisi'],['Berkas','Berkas',D.files.length+' tersimpan']];
@@ -87,7 +90,7 @@ return `<div class="card"><h2>${D.ta}</h2>${meter()}<button data-cfg>Atur jenis,
 if(tab=='Profil'){return `<div class="card"><form id="profile">${inp('nama','Nama lengkap',P.nama)}${inp('nim','NIM',P.nim)}${inp('prodi','Program studi',P.prodi)}${inp('kampus','Kampus',P.kampus)}${inp('pa','Dosen pembimbing',P.pa)}${inp('judul','Judul tugas akhir',P.judul)}${inp('sidang','Target tanggal sidang',P.sidang,'type="date"')}<button class="pri">Simpan profil</button></form></div>${CLIENT_ID?'<button data-out>Keluar</button>':''}`}
 if(tab=='Berkas'&&!CLIENT_ID)return '<div class="card"><p>Unggah berkas aktif setelah login Google.</p></div>';
 const x=edit===null?{}:D[tab=='Tugas'?'tasks':'guide'][edit];
-let f='';if(tab=='Berkas')f='<div class="card"><form><label>Kategori<select id="kat"><option>Kuliah</option><option>Tugas akhir</option><option>Administrasi</option></select></label><label>Unggah berkas<input type="file" id="up"></label></form></div>';
+let f='';if(tab=='Berkas')f=cur?`<div class="bar"><button data-dir="-1">‹ Semua folder</button><h2>${esc(cur)}</h2></div><div class="card"><form><label>Unggah ke folder ini<input type="file" id="up"></label></form>${D.files.some(x=>x.k==cur)?'':'<button data-rmdir>Hapus folder ini dari daftar</button>'}</div>`:`<div class="tiles">${cats().map((c,i)=>`<button class="tile c${i%4}" data-dir="${i}"><span>${icon('Berkas')}</span><div><b>${esc(c)}</b>${D.files.filter(x=>x.k==c).length} berkas</div></button>`).join('')}</div><div class="card"><form class="nf"><label>Folder baru<input name="n" placeholder="Misalnya: Hukum Perdata" maxlength="60" required></label><button class="pri">Buat folder</button></form></div>`;
 else if(open)f=`<div class="card"><form id="${tab=='Tugas'?'tasks':'guide'}">${tab=='Tugas'?inp('t','Nama tugas',x.t,'required')+inp('date','Tenggat',x.date,'type="date"'):inp('date','Tanggal',x.date||today(),'type="date" required')+inp('who','Dosen pembimbing',x.who??P.pa)+area(x.t)}<button class="pri">Simpan</button></form></div>`;
 return `<div class="bar">${tab!='Bimbingan'?`<input id="q" type="search" placeholder="Cari" aria-label="Cari" value="${esc(q)}">`:''}${tab!='Berkas'?`<button class="${open?'':'pri'}" data-add>${open?'Batal':tab=='Tugas'?'Tambah tugas':'Catat bimbingan'}</button>`:''}</div>${f}<div class="card" id="list">${list()}</div>`}
 function render(){const a=$('#app');document.body.classList.toggle('in',!!D);
@@ -104,6 +107,9 @@ busy=true;render();try{if(back){if(p.get('error'))throw Error('Login gagal: '+p.
 token=ses.token;const me=await(await api('oauth2/v3/userinfo')).json();sessionStorage.raSes=JSON.stringify(ses);
 const old=sessionStorage.raUnsaved&&JSON.parse(sessionStorage.raUnsaved);await load();if(old&&old.owner==me.email){D=old;save()}delete sessionStorage.raUnsaved;D.owner=me.email;msg=''}catch(e){D=null;msg=e.message}busy=false;render()}
 document.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.dir){cur=d.dir<0?null:cats()[d.dir];q='';anim=true;render();scrollTo(0,0)}
+if('rmdir'in d){D.cats=cats().filter(c=>c!=cur);cur=null;save();render()}
+
 if(d.t){st=null;sel=null}
 if('find'in d){tab='Tugas';st=null;open=false;edit=null;render();$('#q').focus()}
 if(d.mv){cm=new Date(cm.getFullYear(),cm.getMonth()+ +d.mv,1);sel=null;render()}
@@ -122,11 +128,13 @@ if(d.t){tab=d.t;open=false;edit=null;q='';anim=true;render();scrollTo(0,0)}
 if('add'in d){open=!open;edit=null;render()}
 if(d.e){edit=+d.e;open=true;render();scrollTo({top:0,behavior:'smooth'})}
 if(d.x&&confirm('Hapus item ini?')){const[k,i]=d.x.split('.'),[x]=D[k].splice(i,1);open=false;edit=null;save();render();if(k=='files')try{await json('drive/v3/files/'+x.id,'PATCH',{trashed:true})}catch(er){msg=er.message;render()}}};
-document.onsubmit=e=>{e.preventDefault();const f=e.target;if(!f.id)return;const v=Object.fromEntries(new FormData(f));if(f.id=='profile')D.profile=v;else if(edit!==null)Object.assign(D[f.id][edit],v);else D[f.id].unshift(v);open=false;edit=null;save();render()};
+document.onsubmit=e=>{e.preventDefault();const f=e.target;
+if(f.className=='nf'){const n=f.elements.n.value.trim();if(!n)return;if(cats().some(c=>c.toLowerCase()==n.toLowerCase()))return toast('Folder itu sudah ada');toast('Membuat folder...');dirId(n).then(()=>{D.cats.push(n);cur=n;save();render()}).catch(er=>{msg='Folder gagal dibuat: '+er.message;render()});return}
+if(!f.id)return;const v=Object.fromEntries(new FormData(f));if(f.id=='profile')D.profile=v;else if(edit!==null)Object.assign(D[f.id][edit],v);else D[f.id].unshift(v);open=false;edit=null;save();render()};
 document.oninput=e=>{const{sn,sw}=e.target.dataset;if(sn)st[sn].t=e.target.value;if(sw){st[sw].w=+e.target.value;$('#tot').textContent='Total: '+sum(st)+'%'}if(e.target.id=='q'){q=e.target.value;$('#list').innerHTML=list()}};
 document.addEventListener('toggle',e=>{const i=e.target.dataset.i;if(i!=null)notes[e.target.open?'add':'delete'](+i)},true);
 function party(el){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const r=el.getBoundingClientRect();for(let i=0;i<24;i++){const e=document.createElement('i');e.className='bit c'+i%4;e.style.left=r.x+'px';e.style.top=r.y+'px';document.body.append(e);e.animate([{},{transform:`translate(${Math.random()*200-60}px,${Math.random()*200-120}px) rotate(400deg)`,opacity:0}],{duration:800,easing:'ease-out'}).onfinish=()=>e.remove()}}
-document.onchange=async e=>{const t=e.target,d=t.dataset;if(d.c){if(t.checked)party(t);const[k,i]=d.c.split('.');D[k][i].d=t.checked;save();render()}else if(d.n){D.stages[d.n].n=t.value;save()}else if(d.j){D.journal[d.j]=t.value;save()}else if(t.id=='up'&&t.files[0]){const f=t.files[0],k=$('#kat').value;toast('Mengunggah...');t.disabled=true;try{const s=await api('upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,parents:[folder]})});const r=await(await api(s.headers.get('Location'),{method:'PUT',body:f})).json();D.files.unshift({id:r.id,link:r.webViewLink,name:f.name,k});msg='';save()}catch(er){msg='Gagal mengunggah: '+er.message}render()}};
+document.onchange=async e=>{const t=e.target,d=t.dataset;if(d.c){if(t.checked)party(t);const[k,i]=d.c.split('.');D[k][i].d=t.checked;save();render()}else if(d.n){D.stages[d.n].n=t.value;save()}else if(d.j){D.journal[d.j]=t.value;save()}else if(t.id=='up'&&t.files[0]){const f=t.files[0],k=cur;toast('Mengunggah...');t.disabled=true;try{const s=await api('upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,parents:[await dirId(k)]})});const r=await(await api(s.headers.get('Location'),{method:'PUT',body:f})).json();D.files.unshift({id:r.id,link:r.webViewLink,name:f.name,k});msg='';save()}catch(er){msg='Gagal mengunggah: '+er.message}render()}};
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&token&&D&&!pending&&!msg&&!open&&!st&&tab!='Profil'&&!document.activeElement.matches('input,textarea'))try{const o=D.owner;D=await read();D.owner=o;render()}catch(e){msg=e.message;render()}});
 if(!CLIENT_ID){try{D=JSON.parse(localStorage.ra)}catch{D=blank()}}render();if(CLIENT_ID)start();
 
