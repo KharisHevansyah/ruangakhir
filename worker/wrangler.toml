@@ -1,0 +1,21 @@
+name = "ruang-akhir-worker"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+[[kv_namespaces]]
+binding = "RA_KV"
+id = "YOUR_KV_NAMESPACE_ID"
+
+[triggers]
+crons = ["0 1 * * 1"]
+
+# Secret: Google OAuth client ID
+# GOOGLE_CLIENT_ID
+# Secret: Google OAuth client secret
+# GOOGLE_CLIENT_SECRET
+# Secret: Encryption key for tokens
+# TOKEN_ENC_KEY
+# Secret: AI API key
+# AI_API_KEY
+# Variable: Allowed CORS origin
+# ALLOWED_ORIGIN
