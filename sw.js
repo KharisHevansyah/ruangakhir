@@ -1,5 +1,5 @@
-const CACHE_NAME = 'ruang-akhir-v1';
-const SHELL = ['/', '/index.html', '/config.js', '/manifest.json', '/js/schema.js', '/js/offline.js', '/js/gcal.js', '/js/automation.js', '/js/features-ui.js'];
+const CACHE_NAME = 'ruang-akhir-v2';
+const SHELL = ['/', '/index.html', '/config.js', '/manifest.json', '/js/schema.js', '/js/offline.js', '/js/gcal.js', '/js/automation.js', '/js/auto-runner.js', '/js/features-ui.js'];
 const EXTERNAL = /(?:googleapis\.com|accounts\.google\.com|workers\.dev)/i;
 
 self.addEventListener('install', event => {

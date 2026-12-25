@@ -307,4 +307,4 @@ if(calm||!('IntersectionObserver'in window))return;
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add('in');io.unobserve(e.target)}),{threshold:.08,rootMargin:'0px 0px -24px 0px'});
 const hook=()=>{document.querySelectorAll('body.in .card,body.in .tile,body.in .row').forEach((el,i)=>{if(el.dataset.sr)return;el.dataset.sr=1;const r=el.getBoundingClientRect();if(r.top<innerHeight*0.92){el.classList.add('sr','in');return}el.style.transitionDelay=`${Math.min(i%6,4)*45}ms`;el.classList.add('sr');io.observe(el)})};
 new MutationObserver(hook).observe($('#app'),{childList:true,subtree:true});hook()})();
-</script><script src="/js/schema.js"></script><script src="/js/offline.js"></script><script src="/js/gcal.js"></script><script src="/js/automation.js"></script><script src="/js/features-ui.js"></script></body></html>
+</script><script src="/js/schema.js"></script><script src="/js/offline.js"></script><script src="/js/gcal.js"></script><script src="/js/automation.js"></script><script src="/js/auto-runner.js"></script><script src="/js/features-ui.js"></script></body></html>
